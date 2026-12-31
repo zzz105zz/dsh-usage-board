@@ -1,0 +1,17 @@
+export default {
+  panel: '用量看板', heading: '用量看板', subtitle: '跨会话汇总，用量一目了然。',
+  refresh: '刷新用量', export: '导出 CSV', exportDetail: '导出明细', syncing: '正在读取…', status: '同步状态', ready: '已同步', partial: '部分会话不可读', error: '读取失败', cacheError: '用量已显示，但无法写入本地缓存。', stale: '筛选已过期，请刷新后重试。', saveFailed: '导出失败，请重试。', dismiss: '关闭提示',
+  total: '总 Token', input: '输入', cacheRead: '缓存读取', cacheWrite: '缓存写入', output: '输出', records: '已上报次数', count: '个会话', sessionsCount: '会话', modelsCount: '个模型',
+  trend: '每日趋势', hour: '分时分布', hourNote: '以当地起始时间计 · 点击筛选', models: '模型用量', sessions: '会话用量', detail: '用量明细', detailNote: '最新记录优先 · 仅显示当前范围内的原生报告', time: '时间', session: '会话', model: '模型', tokens: 'Token', quality: '数据质量', compose: '用量构成', fresh: '输入', hit: '缓存命中率', hitNote: '缓存读取 ÷（输入 + 缓存读取 + 缓存写入）', outputNote: '每行是一条已上报的助手消息。输出可能含思考 Token，不能由其他字段推算。',
+  range: '统计区间', preset7: '近 7 天', preset30: '近 30 天', preset90: '近 90 天', all: '全部历史', from: '开始日期', to: '结束日期', apply: '应用', allModels: '全部模型', allSessions: '全部会话', clearHour: '清除小时筛选', selectedDay: '查看全部日期', exclusive: '清空筛选', more: '加载更多', end: '已显示全部明细', loading: '正在读取本地历史…', verifying: '正在同步用量…',
+  empty: '这个区间没有可统计的用量', emptyHint: '试试更早的日期或选择「全部历史」。也可以清除筛选，查看所有已记录的用量。', nogroup: '这个范围内没有对应的用量。', noMore: '没有符合条件的记录。', snapshot: '更新于', filterCount: '当前筛选', unfiltered: '全量统计', reportCount: '次已上报', widthNote: '按本地时区统计 · 点击日期查看当天', chartHint: '点击日期或小时，与模型、会话和明细一起筛选。', refreshHint: '重新读取已提交的用量报告，不修改原始会话。', exportHint: '导出当前筛选范围内的明细，文件不会自动更新。', truncated: '区间较长，仅显示前 366 天。', day: '当天', scope: '当前范围', share: '占当前合计',
+  missingNote: '缺少原生用量字段的报告不补算、不推算。', missing: '缺失报告', malformed: '格式异常', overflow: '数值溢出', conflict: '报告冲突', unreadable: '不可读会话', invalidTime: '无效时间', totalCheck: '总 Token = 输入 + 缓存读取 + 缓存写入 + 输出', qualityZero: '没有发现需排除的异常报告。', sourceNote: '只计归属该会话的事件，不重复累计继承前缀或日志修订。',
+  newSession: '未命名会话', emptyDay: '当天没有用量', openPanel: '打开用量看板', copyFailed: '无法复制', copied: '已复制',
+  timezoneLabel: '时间基准', hostStale: '宿主尚未加载本插件的最新代码，请完全退出并重启 DeepSeek Harness',
+  sourceHelp: '统计来源', sourceBody: '读取 DSH 本地会话中已经上报的助手用量。历史数据不会上传，也不会调用模型。缺失、格式错误、数值溢出或冲突的报告不参与累计；提示词原文不会写入统计缓存。', syncHelp: '同步说明', syncBody: '点击任一日期或小时会联动筛选用量构成、模型、会话和明细。导出包含当前筛选结果，不会修改会话。切换日期范围会重新读取已提交的用量。',
+  copy: '复制摘要', copyHint: '复制当前范围的 Markdown 摘要（C）', vsPrev: '较上期',
+  kpiAvg: '日均 Token', kpiPerCall: '单次平均', kpiHit: '缓存命中率', kpiPeak: '峰值日', activeDays: '个活跃日',
+  insights: '用量洞察', insightsNote: '根据当前范围在本地自动归纳，不调用模型', insightCache: '缓存复用', insightCacheBody: '每 100 个输入侧 Token，约 {p} 个来自缓存读取。', insightHour: '高峰时段', insightHourBody: '峰值 {v} tokens，占当前范围 {p}。', insightModel: '主力模型', insightModelBody: '{provider} · 占 {p} · {n} 次上报', insightSession: '最重会话', insightSessionBody: '占 {p} · {n} tokens · {r} 次上报',
+  calendar: '活跃日历', calendarNote: '每格一天 · 颜色越深用量越高 · 点击筛选当天', hmLess: '少', hmMore: '多', cstatActive: '活跃日', cstatStreak: '最长连续', cstatWeekday: '最活跃星期', streakUnit: '天',
+  ma: '7 日均线', privacy: '本地统计 · 数据不上传', shortcutsHint: '快捷键 R 刷新 · C 复制摘要 · E 导出 · 1–4 切换区间',
+};

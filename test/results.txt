@@ -1,0 +1,38 @@
+# Usage board test results — 2026-12-31 (open-source readiness pass)
+
+== node build.mjs ==
+Built client.js (99040 bytes, 124 locale keys)
+client.js syntax: OK; rebuild is byte-identical (sha1 8f4c4efe8c8f)
+
+== npm test ==
+ok 1 - generated client renders the zh board
+ok 2 - generated client renders the en board
+ok 3 - keyboard shortcuts drive copy, presets and ignore typing targets
+ok 4 - a failed initial scan reports the error and clears the busy spinner
+ok 5 - an unmounted RPC channel tells the user to restart the host
+ok 6 - a scope without webServer cannot mount an RPC channel
+ok 7 - RPC channel is registered during apply, before any effect runs
+ok 8 - entry declares the connection service and registers the RPC handler
+ok 9 - native counters, optional cache writes, reasonings and total mismatch
+ok 10 - explicit inherited prefix, titles and request metadata
+ok 11 - malformed reports do not count as zero or abort valid reports
+ok 12 - colliding seq reports are excluded including their prior value
+ok 13 - calendar validation, timezone and DST use event instants
+ok 14 - filters share full totals and cannot be reset by detail pages
+ok 15 - host lifecycle, trusted cache, validation, atomic save, and on-demand refresh
+ok 16 - view keeps chart context, reports the previous period and honours all-history
+ok 17 - real native session replay matches committed usage
+# tests 17
+# pass 17
+# fail 0
+
+== real native session replay (DSH_USAGE_SESSION) ==
+session-b31ecc0b-303e-43f6-84e2-1bc5e830b22a: # pass 9 # fail 0 
+session-abb4e880-1651-4337-8562-532ce55adedf: # pass 9 # fail 0 
+44bad4a8-7f6d-4144-9e03-b67cbcdf0b94: # pass 9 # fail 0 
+
+== RPC end-to-end against one real session ==
+attach ok (from/to echoed); scan 716 records / 162143215 tokens; view 716 records / 1 active day / prev 0; all-history view 716 records / range 2026-12-30..2026-12-30
+
+== visual review ==
+node test/preview.mjs [zh|en] renders light/dark/selected/notice/empty/loading/copied; reviewed headless at 1280 / 840 / 580 px in both languages.

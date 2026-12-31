@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Usage board",
+    "description": "Summarizes reported local session tokens. Explore daily trends, models, sessions, cache usage, and account details without calling a model."
+  }
+}

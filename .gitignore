@@ -1,0 +1,6 @@
+node_modules/
+test/preview-*.html
+test/shots/
+.edge-shot-tmp/
+*.log
+.DS_Store

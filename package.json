@@ -1,0 +1,36 @@
+{
+  "name": "@dsh-community/usage-board",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Local, cross-session token usage dashboard for DeepSeek Harness",
+  "license": "MIT",
+  "type": "module",
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "token-usage",
+    "usage-dashboard",
+    "analytics",
+    "local-first"
+  ],
+  "engines": { "dsh": "^0.4.0-rc.2", "node": ">=22.5" },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test test/usage.test.js test/client.test.mjs test/host.test.mjs",
+    "preview": "node test/preview.mjs zh"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./lib/*": "./lib/*",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": ["index.js", "client.js", "cordis.patch.yml", "locale/*.js", "lib/*.js", "style.css", "icon.svg"],
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": { "platform": "web", "immediately": true }
+  }
+}

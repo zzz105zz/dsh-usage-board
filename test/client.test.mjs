@@ -1,0 +1,117 @@
+/* Renders the generated browser module against a headless React stub. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { run } from './bootstrap.mjs';
+
+const view = {
+  ready: true, timezone: 'UTC', from: '2026-06-01', to: '2026-06-30', today: '2026-06-30',
+  status: 'ready', error: null, scannedAt: 1782383400000, scanning: false, matched: 1, checked: 1,
+  records: 3, input: 30, output: 10, cacheRead: 20, cacheWrite: 5, total: 65,
+  days: [
+    { day: '2026-06-25', total: 65, records: 3, input: 30, output: 10, cacheRead: 20, cacheWrite: 5 },
+    ...['2026-06-26', '2026-06-27', '2026-06-28', '2026-06-29'].map(day => ({ day, total: 0, records: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0 })),
+  ],
+  hours: Array.from({ length: 24 }, (_, h) => h === 10 ? 65 : 0),
+  models: [{ provider: 'p', model: 'm', total: 65, records: 3 }],
+  sessions: [{ id: 's1', title: 'T', provider: 'p', model: 'm', total: 65, records: 3 }],
+  recent: [{ ts: 1782383400000, sessionId: 's1', seq: 1, title: 'T', provider: 'p', model: 'm', input: 10, output: 3, cacheRead: 8, cacheWrite: 2, total: 23 }],
+  detailTotal: 1, recentNext: null, verdicts: { malformed: 1 }, selectedDay: null, latestDay: '2026-06-25',
+  previous: { from: '2026-05-02', to: '2026-05-31', activeDays: 6, records: 5, total: 40, input: 20, output: 8, cacheRead: 10, cacheWrite: 2 },
+  activeDays: 1, scopeDays: null,
+  range: { from: '2026-06-01', to: '2026-06-30', day: null, hour: null, id: null, provider: null, model: null },
+  detailed: true, dates: { min: '2026-06-25', max: '2026-06-25' },
+};
+
+/** Recursively evaluate function components; collect class names and text nodes. */
+function walk(node, acc) {
+  if (Array.isArray(node)) { node.forEach(x => walk(x, acc)); return acc; }
+  if (node && typeof node === 'object' && typeof node.k === 'function') return walk(node.k(node.p), acc);
+  if (!node || typeof node !== 'object') { if (typeof node === 'string') acc.text.push(node); return acc; }
+  if (!node.k) return acc;
+  acc.nodes++;
+  if (node.p?.className) acc.classes.push(String(node.p.className));
+  if (Array.isArray(node.c)) node.c.forEach(x => walk(x, acc)); else walk(node.c, acc);
+  return acc;
+}
+
+function render(harness, lang, states) {
+  if (states) harness.inject(states);
+  const element = harness.getView()({ connection: { rpc: harness.ctx.connection.rpc, locale: harness.ctx.getLocale() } });
+  /* Use the production props verbatim: overriding `t` with a dictionary would
+     hide the runtime's translate-function contract. */
+  return walk(element.k(element.p), { nodes: 0, classes: [], text: [] });
+}
+
+for (const lang of ['zh', 'en']) {
+  test(`generated client renders the ${lang} board`, async () => {
+    const harness = await run(lang, '2026-06-01', '2026-06-30');
+    assert.equal(typeof harness.getView(), 'function');
+    assert.ok(Object.keys(harness.locale).length > 90);
+    const loading = render(harness, lang, null);
+    assert.ok(loading.nodes > 10);
+    assert.ok(loading.classes.includes('ub-page'));
+
+    const states = [view, '', false,
+      { from: '2026-06-01', to: '2026-06-30', day: '', hour: null, model: '', session: '', more: false },
+      { from: '2026-06-01', to: '2026-06-30' }];
+    const tree = render(harness, lang, states);
+    const classes = new Set(tree.classes.flatMap(c => c.split(/\s+/)));
+    for (const name of ['ub-page', 'ub-chart', 'ub-hours', 'ub-compose', 'ub-table', 'ub-footer', 'ub-quality'])
+      assert.ok(classes.has(name), `missing ${name}`);
+    /* Structure the stylesheet hangs its richer pieces on. */
+    for (const name of ['ub-hours-grid', 'ub-hour', 'ub-day-hit', 'ub-metric-track', 'ub-rate-card', 'ub-day-bars'])
+      assert.ok(classes.has(name), `missing ${name}`);
+    /* Added in the open-source pass: KPI cards with sparklines, moving average,
+       activity calendar, insights and a previous-period delta. */
+    for (const name of ['ub-kpis', 'ub-kpi', 'ub-spark', 'ub-spark-line', 'ub-ma-line', 'ub-heat-grid', 'ub-hm-cell', 'ub-hm-month', 'ub-insights', 'ub-insight', 'ub-delta'])
+      assert.ok(classes.has(name), `missing ${name}`);
+    assert.ok(tree.nodes > 400);
+    assert.ok(tree.text.includes(harness.locale.heading));
+    assert.ok(tree.text.some(s => s.includes(harness.locale.timezoneLabel)));
+    assert.ok(tree.text.some(s => s.includes(harness.locale.privacy)));
+    assert.deepEqual(tree.text.filter(s => /undefined|NaN/.test(s)), []);
+    /* Every insight placeholder must be filled with a number, never left raw. */
+    assert.deepEqual(tree.text.filter(s => /\{[a-z]+\}/.test(s)), []);
+  });
+}
+
+test('keyboard shortcuts drive copy, presets and ignore typing targets', async () => {
+  const harness = await run('zh', '2026-06-01', '2026-06-30');
+  const states = [view, '', false,
+    { from: '2026-06-01', to: '2026-06-30', day: '', hour: null, model: '', session: '', more: false },
+    { from: '2026-06-01', to: '2026-06-30' }];
+  render(harness, 'zh', states);
+  harness.runEffects();
+  /* No clipboard in the headless environment: the failure still reaches the toast. */
+  harness.press('c');
+  assert.ok(harness.stateSets.some(([i, v]) => i === 5 && v === harness.locale.copyFailed), 'copy failure must flash');
+  harness.press('4');
+  assert.ok(harness.stateSets.some(([i, v]) => i === 3 && v && v.all === true), 'key 4 selects all history');
+  const before = harness.stateSets.length;
+  harness.press('1', { target: { tagName: 'INPUT' } });
+  assert.equal(harness.stateSets.length, before, 'typing in an input must not trigger shortcuts');
+});
+
+test('a failed initial scan reports the error and clears the busy spinner', async () => {
+  const harness = await run('en', '2026-06-01', '2026-06-30');
+  harness.ctx.connection.rpc.call = async () => { throw Error('transport failure for /usage-board/attach'); };
+  harness.getView()({ connection: { rpc: harness.ctx.connection.rpc, locale: harness.ctx.getLocale() } });
+  harness.runEffects();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  const notices = harness.stateSets.filter(([i]) => i === 1).map(([, v]) => String(v));
+  const busy = harness.stateSets.filter(([i]) => i === 2).map(([, v]) => v);
+  assert.ok(notices.some(v => v.includes('transport failure')), 'error must reach the notice');
+  assert.equal(busy.at(-1), false, 'busy must be cleared');
+});
+
+test('an unmounted RPC channel tells the user to restart the host', async () => {
+  for (const lang of ['zh', 'en']) {
+    const harness = await run(lang, '2026-06-01', '2026-06-30');
+    harness.ctx.connection.rpc.call = async () => { throw Error('transport failure for /usage-board/attach: HTTP 405'); };
+    harness.getView()({ connection: { rpc: harness.ctx.connection.rpc, locale: harness.ctx.getLocale() } });
+    harness.runEffects();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const notices = harness.stateSets.filter(([i]) => i === 1).map(([, v]) => String(v));
+    assert.ok(notices.some(v => v.includes(harness.locale.hostStale)), lang + ' must explain the restart');
+  }
+});
