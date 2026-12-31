@@ -145,6 +145,37 @@ test('switching preset or filters only refetches the view, never rescans', async
   assert.equal(harness.stateSets.filter(([i]) => i === 2).length, busyBefore, 'switching must not flip the blocking busy state');
 });
 
+test('short ranges render a compact, calendar-continuous trend', async () => {
+  const shortRange = { from: '2026-12-29', to: '2026-12-30' };
+  const tiny = {
+    ...view, from: shortRange.from, to: shortRange.to, today: shortRange.to, activeDays: 1, previous: null,
+    range: { ...view.range, ...shortRange },
+    days: [{ day: '2026-12-30', total: 65, records: 3, input: 30, output: 10, cacheRead: 20, cacheWrite: 5 }],
+  };
+  const harness = await run('zh', shortRange.from, shortRange.to);
+  const tree = render(harness, 'zh', [tiny, '', false,
+    { ...shortRange, day: '', hour: null, model: '', session: '', more: false },
+    { ...shortRange }]);
+  const bars = tree.classes.filter(c => c.split(/\s+/).includes('ub-day-bars'));
+  assert.equal(bars.length, 2, 'both calendar days keep a slot');
+  assert.ok(tree.classes.some(c => c.split(/\s+/).includes('is-compact')), 'short range uses the compact chart');
+  assert.ok(tree.text.includes('2026-12-29') && tree.text.includes('2026-12-30'), 'both days are labelled');
+  assert.ok(tree.classes.some(c => c.split(/\s+/).includes('ub-day-value')), 'bar value label present');
+  assert.deepEqual(tree.text.filter(s => /undefined|NaN/.test(s)), []);
+});
+
+test('a stale host context explains how to recover', async () => {
+  const harness = await run('zh', '2026-06-01', '2026-06-30');
+  harness.ctx.connection.rpc.call = async () => ({ ok: false, error: { message: 'usage.contextExpired' } });
+  harness.getView()({ connection: { rpc: harness.ctx.connection.rpc, locale: harness.ctx.getLocale() } });
+  harness.runEffects();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  const notices = harness.stateSets.filter(([i]) => i === 1).map(([, v]) => String(v));
+  assert.ok(notices.some(v => v.includes(harness.locale.contextExpired)), 'contextExpired must be explained');
+  const busy = harness.stateSets.filter(([i]) => i === 2).map(([, v]) => v);
+  assert.equal(busy.at(-1), false);
+});
+
 test('a failed initial scan reports the error and clears the busy spinner', async () => {
   const harness = await run('en', '2026-06-01', '2026-06-30');
   harness.ctx.connection.rpc.call = async () => { throw Error('transport failure for /usage-board/attach'); };

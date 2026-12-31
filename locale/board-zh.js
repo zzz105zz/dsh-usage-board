@@ -8,6 +8,7 @@ export default {
   missingNote: '缺少原生用量字段的报告不补算、不推算。', missing: '缺失报告', malformed: '格式异常', overflow: '数值溢出', conflict: '报告冲突', unreadable: '不可读会话', invalidTime: '无效时间', totalCheck: '总 Token = 输入 + 缓存读取 + 缓存写入 + 输出', qualityZero: '没有发现需排除的异常报告。', sourceNote: '只计归属该会话的事件，不重复累计继承前缀或日志修订。',
   newSession: '未命名会话', emptyDay: '当天没有用量', openPanel: '打开用量看板', copyFailed: '无法复制', copied: '已复制',
   timezoneLabel: '时间基准', hostStale: '宿主尚未加载本插件的最新代码，请完全退出并重启 DeepSeek Harness',
+  contextExpired: '请求上下文已失效：请刷新面板；若仍出现，请完全退出并重启 DeepSeek Harness',
   sourceHelp: '统计来源', sourceBody: '读取 DSH 本地会话中已经上报的助手用量。历史数据不会上传，也不会调用模型。缺失、格式错误、数值溢出或冲突的报告不参与累计；提示词原文不会写入统计缓存。', syncHelp: '同步说明', syncBody: '点击任一日期或小时会联动筛选用量构成、模型、会话和明细。导出包含当前筛选结果，不会修改会话。切换日期范围会重新读取已提交的用量。',
   copy: '复制摘要', copyHint: '复制当前范围的 Markdown 摘要（C）', vsPrev: '较上期',
   kpiAvg: '日均 Token', kpiPerCall: '单次平均', kpiHit: '缓存命中率', kpiPeak: '峰值日', activeDays: '个活跃日',

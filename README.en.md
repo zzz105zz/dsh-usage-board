@@ -6,7 +6,7 @@
 
 [![License](https://img.shields.io/badge/license-MIT-22c55e)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%E2%89%A522.5-339933)](package.json)
-[![Tests](https://img.shields.io/badge/tests-20%20passing-16a34a)](#development--testing)
+[![Tests](https://img.shields.io/badge/tests-22%20passing-16a34a)](#development--testing)
 [![Dependencies](https://img.shields.io/badge/dependencies-0-0ea5e9)](#how-it-works)
 [![Telemetry](https://img.shields.io/badge/telemetry-none-8b5cf6)](#privacy-and-data-boundaries)
 
@@ -73,7 +73,7 @@ Usage dashboards for coding agents are clearly a real need — `ccusage` and `Cl
 
 **Engineering**
 - Zero runtime dependencies and no bundler: `build.mjs` concatenates `style.css`, locale dictionaries, `lib/client-runtime.js` and `lib/client-view.js` into `client.js`, byte-identical across rebuilds (checked in CI).
-- 20 automated tests: pure accounting, time zones / DST, cache and corruption recovery, incremental scan reuse, Cordis registration contract, headless rendering in both languages, cached-first paint ordering, no-rescan on range switch, shortcuts, plus replay tests over real compressed session logs.
+- 22 automated tests: pure accounting, time zones / DST, cache and corruption recovery, incremental scan reuse, Cordis registration contract, headless rendering in both languages, cached-first paint ordering, no-rescan on range switch, compact short-range trend, shortcuts and stale-context hint, plus replay tests over real compressed session logs.
 - Read-only probes that decode multi-frame zstd logs (`test/native-log.mjs`) exist only for tests and tooling.
 
 ## Screenshots
@@ -186,7 +186,7 @@ Requires Node ≥ 22.5 (built-in `node:test` and zstd decoding).
 
 ```bash
 npm run build                      # generate client.js from style.css + lib/*.js + locale/*.js
-npm test                           # 20 tests: accounting, host contract, headless rendering, shortcuts
+npm test                           # 22 tests: accounting, host contract, headless rendering, shortcuts
 npm run bench                      # real-session benchmark: cold scan / incremental scan / view
 node test/preview.mjs zh           # render the real view with sample data to static HTML
 node test/preview.mjs en           # English; also emits light/dark/selected/empty/loading/notice/copied states
@@ -202,7 +202,7 @@ DSH_USAGE_SESSION=/path/to/session.v4.jsonl.zstd node --test test/usage.test.js
 | --- | --- |
 | `test/usage.test.js` | counters and totals, inherited prefixes, malformed / overflow / conflicting reports, time zones and DST, filters and paging, model / session filters, cache lifecycle, incremental scan reuse, previous period / all history / day-hour context, real session replay |
 | `test/host.test.mjs` | Cordis service injection and the `webServer` constraint, synchronous registration during `apply`, full attach / scan / view flow |
-| `test/client.test.mjs` | headless rendering in zh / en, structural class names, no leaked placeholders, cached-first paint order, shortcuts, error notice and busy reset |
+| `test/client.test.mjs` | headless rendering in zh / en, structural class names, no leaked placeholders, cached-first paint order, no-rescan on range switch, compact short-range trend, shortcuts, error notice and busy reset |
 | `test/bench.mjs` | real-session benchmark: cold scan, incremental scan and view timings |
 | `test/preview.mjs` | real components + sample data → static HTML for screenshots and visual review |
 

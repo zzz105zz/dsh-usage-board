@@ -201,6 +201,7 @@
 .ub-fill-cacheWrite { fill: var(--ub-c-cache-write); }
 .ub-fill-output { fill: var(--ub-c-output); }
 .ub-day-label-active { fill: var(--ub-ink); font-weight: 600; }
+.ub-chart text.ub-day-value { fill: var(--ub-ink-2); font-size: 10.5px; font-weight: 600; pointer-events: none; }
 .ub-chart-hint { min-height: 18px; margin: 9px 0 0; color: var(--ub-ink-3); font-size: 11px; line-height: 1.5; }
 
 /* ── Composition + hours ────────────────────────────────────────────────── */

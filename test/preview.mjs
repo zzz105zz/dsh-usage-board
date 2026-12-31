@@ -177,8 +177,16 @@ const emptyView = {
   records: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0, days: [], hours: Array(24).fill(0), models: [], sessions: [],
   recent: [], detailTotal: 0, recentNext: null, verdicts: {}, selectedDay: null, latestDay: null, detailed: true, dates: { min: null, max: null },
 };
+/* Seven-day range with two active days: the compact trend layout. */
+const shortRange = { from: '2026-12-24', to: '2026-12-30' };
+const shortView = {
+  ...view, from: shortRange.from, to: shortRange.to, today: shortRange.to, activeDays: 2, previous: null,
+  range: { ...view.range, ...shortRange },
+  days: view.days.filter(d => d.day >= '2026-12-29'),
+};
 const cases = [
   ['', 'light', view, filter, false, ''],
+  ['-short', 'light', shortView, { ...filter, ...shortRange }, false, '', '', shortRange],
   ['-dark', 'dark', view, filter, false, ''],
   ['-selected', 'light', view, { from, to, day: '2026-12-19', hour: 15, model: 'deepseek\u001Fdeepseek-chat', session: 'session-7c1e9a20', more: false }, false, ''],
   ['-notice', 'light', view, filter, false, 'Host has not loaded this plugin yet — fully quit and restart DeepSeek Harness (transport failure for /usage-board/attach: HTTP 405)'],
@@ -186,9 +194,9 @@ const cases = [
   ['-loading', 'light', null, filter, true, ''],
   ['-copied', 'light', view, filter, false, '', lang === 'zh' ? '已复制' : 'Copied'],
 ];
-for (const [suffix, theme, payload, f, busy, notice, flash = ''] of cases) {
+for (const [suffix, theme, payload, f, busy, notice, flash = '', ctl = control] of cases) {
   const harness = await run(lang, from, to);
-  harness.inject([payload, notice, busy, f, control, flash]);
+  harness.inject([payload, notice, busy, f, ctl, flash]);
   const element = harness.getView()({ connection: { rpc: harness.ctx.connection.rpc, locale: harness.ctx.getLocale() } });
   const tree = element.k(element.p);
   const file = new URL(`preview-${lang}${suffix}.html`, import.meta.url);
