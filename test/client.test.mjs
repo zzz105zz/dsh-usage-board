@@ -92,6 +92,30 @@ test('keyboard shortcuts drive copy, presets and ignore typing targets', async (
   assert.equal(harness.stateSets.length, before, 'typing in an input must not trigger shortcuts');
 });
 
+test('the first paint comes from the cached view before the scan runs', async () => {
+  const harness = await run('en', '2026-06-01', '2026-06-30');
+  const calls = [];
+  let viewSetBeforeScan = false;
+  harness.ctx.connection.rpc.call = async (channel, method) => {
+    calls.push(method);
+    if (method === 'attach') return { ok: true, value: { accepted: true, from: '2026-06-01', to: '2026-06-30' } };
+    if (method === 'view') return { ok: true, value: view };
+    if (method === 'scan') {
+      const views = harness.stateSets.filter(([i]) => i === 0).map(([, v]) => typeof v === 'function' ? v(null) : v);
+      viewSetBeforeScan = views.some(v => v && v.ready && v.total === view.total);
+      return { ok: true, value: { ready: true } };
+    }
+    throw Error('unexpected ' + method);
+  };
+  harness.getView()({ connection: { rpc: harness.ctx.connection.rpc, locale: harness.ctx.getLocale() } });
+  harness.runEffects();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.deepEqual(calls, ['attach', 'view', 'attach', 'scan', 'attach', 'view']);
+  assert.equal(viewSetBeforeScan, true, 'cached view must paint before the scan');
+  const busy = harness.stateSets.filter(([i]) => i === 2).map(([, v]) => v);
+  assert.equal(busy.at(-1), false, 'busy clears once the background scan settles');
+});
+
 test('a failed initial scan reports the error and clears the busy spinner', async () => {
   const harness = await run('en', '2026-06-01', '2026-06-30');
   harness.ctx.connection.rpc.call = async () => { throw Error('transport failure for /usage-board/attach'); };

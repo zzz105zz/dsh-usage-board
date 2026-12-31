@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { readNativeLog } from './native-log.mjs';
@@ -100,6 +100,12 @@ test('view keeps chart context, reports the previous period and honours all-hist
   assert.deepEqual(base.days.map(d=>d.day).sort(),['2026-12-02','2026-12-03']);
   assert.equal(base.activeDays,2); assert.equal(base.scopeDays,null);
   assert.equal(base.previous.total,0); assert.equal(base.previous.from,'2026-11-27'); assert.equal(base.previous.to,'2026-11-30'); assert.equal(base.previous.activeDays,0);
+  // 模型 / 会话筛选必须走通（曾因校验条件写反被一律拒绝）。
+  const byModel=await view({provider:'p',model:'m'}); assert.equal(byModel.total,60); assert.equal(byModel.records,3);
+  const otherModel=await view({provider:'p',model:'zzz'}); assert.equal(otherModel.total,0);
+  const bySession=await view({id:h.id}); assert.equal(bySession.total,60);
+  await assert.rejects(view({provider:'p'}),/invalidFilter/);
+  await assert.rejects(view({model:'m'}),/invalidFilter/);
   // 选中某天后：趋势图保留完整日序列；KPI/明细按选中范围收敛。
   const d3=await view({day:'2026-12-03'});
   assert.equal(d3.total,40); assert.equal(d3.days.length,2); assert.equal(d3.activeDays,1);
@@ -124,6 +130,44 @@ test('view keeps chart context, reports the previous period and honours all-hist
   assert.equal(oldDay.total,20); assert.equal(oldDay.days.length,3); assert.equal(oldDay.activeDays,1);
   await assert.rejects(all({day:'2026-12-09'}),/invalidFilter/);
  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+test('scan reuses unchanged persisted sessions and re-reads changed or live ones',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'usage-board-scan-')), path=join(dir,'cache.json');
+ const sid='session-inc-1', sessionsDir=join(dir,'sessions'), file=join(sessionsDir,'cwd',sid,'session.v4.jsonl.zstd');
+ mkdirSync(join(sessionsDir,'cwd',sid),{recursive:true}); writeFileSync(file,'v1');
+ const prev=process.env.DSH_SESSIONS_DIR; process.env.DSH_SESSIONS_DIR=sessionsDir;
+ const h=header(sid,4,at-1000), events=[msg(1,usage(1,2,3,4)),msg(2,usage(1,2,3,4))];
+ let reads=0, live=false, log={session:h,events,inheritedEventCount:0};
+ const api={filterSessions:async()=>[{header:h,live,persisted:true}],readSession:async()=>{reads++;return structuredClone(log);},readTitle:async()=>'Title'};
+ const ctx={get:name=>name==='sessionQuery'?api:null}, c={timezone:'UTC',from:date,to:date,today:date};
+ const b=new UsageBoard(ctx,{cachePath:path});
+ try{
+  await b.request({action:'attach',client:c});
+  const first=await b.request({action:'scan',client:{...c},timezone:'UTC'});
+  assert.equal(reads,1); assert.equal(first.total,20);
+  // Same bytes → cached rows are reused, readSession is not called again.
+  await b.request({action:'scan',client:{...c},timezone:'UTC'});
+  assert.equal(reads,1,'unchanged persisted session must not be re-read');
+  // A new board loading the cache from disk keeps the revision and still skips.
+  b.dispose();
+  const b2=new UsageBoard(ctx,{cachePath:path});
+  await b2.request({action:'attach',client:c});
+  const warm=await b2.request({action:'scan',client:{...c},timezone:'UTC'});
+  assert.equal(reads,1,'revision must survive the cache round-trip'); assert.equal(warm.total,20);
+  // File grows → re-read and pick up the extra report.
+  log={session:h,events:[...events,msg(3,usage(1,2,3,4),at+5)],inheritedEventCount:0};
+  writeFileSync(file,'v1-longer');
+  const changed=await b2.request({action:'scan',client:{...c},timezone:'UTC'});
+  assert.equal(reads,2); assert.equal(changed.total,30);
+  // Live sessions are always re-read even when the file did not change.
+  live=true;
+  await b2.request({action:'scan',client:{...c},timezone:'UTC'});
+  assert.equal(reads,3);
+  b2.dispose();
+ } finally {
+  if(prev===undefined)delete process.env.DSH_SESSIONS_DIR; else process.env.DSH_SESSIONS_DIR=prev;
+  rmSync(dir,{recursive:true,force:true});
+ }
 });
 test('real native session replay matches committed usage',()=>{
  const file=process.env.DSH_USAGE_SESSION;if(!file)return;

@@ -6,7 +6,7 @@
 
 [![License](https://img.shields.io/badge/license-MIT-22c55e)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%E2%89%A522.5-339933)](package.json)
-[![Tests](https://img.shields.io/badge/tests-17%20passing-16a34a)](#development--testing)
+[![Tests](https://img.shields.io/badge/tests-19%20passing-16a34a)](#development--testing)
 [![Dependencies](https://img.shields.io/badge/dependencies-0-0ea5e9)](#how-it-works)
 [![Telemetry](https://img.shields.io/badge/telemetry-none-8b5cf6)](#privacy-and-data-boundaries)
 
@@ -73,7 +73,7 @@ Usage dashboards for coding agents are clearly a real need — `ccusage` and `Cl
 
 **Engineering**
 - Zero runtime dependencies and no bundler: `build.mjs` concatenates `style.css`, locale dictionaries, `lib/client-runtime.js` and `lib/client-view.js` into `client.js`, byte-identical across rebuilds (checked in CI).
-- 17 automated tests: pure accounting, time zones / DST, cache and corruption recovery, Cordis registration contract, headless rendering in both languages, shortcuts, plus replay tests over real compressed session logs.
+- 19 automated tests: pure accounting, time zones / DST, cache and corruption recovery, incremental scan reuse, Cordis registration contract, headless rendering in both languages, cached-first paint ordering, shortcuts, plus replay tests over real compressed session logs.
 - Read-only probes that decode multi-frame zstd logs (`test/native-log.mjs`) exist only for tests and tooling.
 
 ## Screenshots
@@ -168,6 +168,10 @@ Design notes:
 - **`webServer` injection is mandatory** — `connection.rpc.handle` binds `this.ctx` to the calling scope. Without an injected `webServer` it throws `RPC channels require a WebServer`, which surfaces as HTTP 405.
 - **Native report boundaries** — only session-owned events count (the inherited prefix before `inheritedEventCount` is excluded); a `seq` whose content changed is dropped entirely and reported as a *conflict*.
 - **Charts keep their context** — selecting a day or hour highlights it while the trend and calendar keep the full series; KPIs and totals narrow to the selection.
+- **Cached first, scanned incrementally** — the panel paints the last cached snapshot from one round trip, then verifies logs on disk in the background. A session whose file (`size` + `mtimeMs`) is unchanged reuses its parsed rows — no `readSession`, decompress or re-parse — while `live` sessions and edited files are always re-read.
+- **Timezone formatting happens once** — `Intl.DateTimeFormat` instances and each timestamp's local date/hour are memoized per session, cutting one `filtered` pass from ~160 ms to ~4 ms.
+
+Measured on one machine (5 sessions, 1,383 reports, ~7 MB of compressed logs): cold scan ~0.2 s, incremental scan ~20 ms, `view` ~4 ms, cached panel load ~20 ms. Reproduce with `npm run bench`.
 
 ## Privacy and data boundaries
 
@@ -182,7 +186,8 @@ Requires Node ≥ 22.5 (built-in `node:test` and zstd decoding).
 
 ```bash
 npm run build                      # generate client.js from style.css + lib/*.js + locale/*.js
-npm test                           # 17 tests: accounting, host contract, headless rendering, shortcuts
+npm test                           # 19 tests: accounting, host contract, headless rendering, shortcuts
+npm run bench                      # real-session benchmark: cold scan / incremental scan / view
 node test/preview.mjs zh           # render the real view with sample data to static HTML
 node test/preview.mjs en           # English; also emits light/dark/selected/empty/loading/notice/copied states
 ```
@@ -195,9 +200,10 @@ DSH_USAGE_SESSION=/path/to/session.v4.jsonl.zstd node --test test/usage.test.js
 
 | File | Coverage |
 | --- | --- |
-| `test/usage.test.js` | counters and totals, inherited prefixes, malformed / overflow / conflicting reports, time zones and DST, filters and paging, cache lifecycle, previous period / all history / day-hour context, real session replay |
+| `test/usage.test.js` | counters and totals, inherited prefixes, malformed / overflow / conflicting reports, time zones and DST, filters and paging, model / session filters, cache lifecycle, incremental scan reuse, previous period / all history / day-hour context, real session replay |
 | `test/host.test.mjs` | Cordis service injection and the `webServer` constraint, synchronous registration during `apply`, full attach / scan / view flow |
-| `test/client.test.mjs` | headless rendering in zh / en, structural class names, no leaked placeholders, shortcuts, error notice and busy reset |
+| `test/client.test.mjs` | headless rendering in zh / en, structural class names, no leaked placeholders, cached-first paint order, shortcuts, error notice and busy reset |
+| `test/bench.mjs` | real-session benchmark: cold scan, incremental scan and view timings |
 | `test/preview.mjs` | real components + sample data → static HTML for screenshots and visual review |
 
 ## Project layout

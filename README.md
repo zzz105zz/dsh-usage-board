@@ -6,7 +6,7 @@
 
 [![License](https://img.shields.io/badge/license-MIT-22c55e)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%E2%89%A522.5-339933)](package.json)
-[![Tests](https://img.shields.io/badge/tests-17%20passing-16a34a)](#开发与测试)
+[![Tests](https://img.shields.io/badge/tests-19%20passing-16a34a)](#开发与测试)
 [![Dependencies](https://img.shields.io/badge/dependencies-0-0ea5e9)](#工作原理)
 [![Telemetry](https://img.shields.io/badge/telemetry-none-8b5cf6)](#隐私与数据边界)
 
@@ -73,7 +73,7 @@ DeepSeek Harness 的会话列表里看不到「这个月一共花了多少 Token
 
 **工程**
 - 零运行时依赖，无打包器：`build.mjs` 把 `style.css`、语言包、`lib/client-runtime.js`、`lib/client-view.js` 拼成 `client.js`，重复构建字节一致（CI 会校验）。
-- 17 个自动化测试：纯函数统计、时区 / 夏令时、缓存与损坏恢复、Cordis 注册契约、无头渲染（中英文）、快捷键，以及用真实会话压缩日志做的回放校验。
+- 19 个自动化测试：纯函数统计、时区 / 夏令时、缓存与损坏恢复、增量扫描复用、Cordis 注册契约、无头渲染（中英文）、缓存先行渲染、快捷键，以及用真实会话压缩日志做的回放校验。
 - 只读审计：会话日志逐帧 zstd 解码的探针工具（`test/native-log.mjs`）仅用于测试。
 
 ## 截图
@@ -168,6 +168,10 @@ client.js        宿主提供 React，无打包器；样式由 style.css 注入
 - **RPC 挂载必须注入 `webServer`**：`connection.rpc.handle` 会把 `this.ctx` 绑定到调用方 scope，未声明 `webServer` 会抛 `RPC channels require a WebServer`，HTTP 表现为 405。
 - **原生报告边界**：只统计归属当前会话的事件（`inheritedEventCount` 之前的继承前缀不计）；同一 `seq` 报告内容不一致时整条剔除并记入「报告冲突」。
 - **图表上下文不坍缩**：选中某天或某小时后，趋势图、热力图保留完整区间序列并高亮选中项；KPI 与合计则按当前范围收敛。
+- **缓存优先 + 增量扫描**：打开面板先渲染上次的缓存快照（一次往返），再在后台校验磁盘日志；会话文件（size + mtime）没变就直接复用已解析的行，不再 `readSession` / 解压 / 解析，只有 `live` 会话和改过的文件会重读。
+- **时区格式化只做一次**：`Intl.DateTimeFormat` 与每个时间戳的本地日期 / 小时结果按会话缓存，`filtered` 单遍耗时从 ~160 ms 降到 ~4 ms。
+
+本机实测（5 个会话、1383 条报告、约 7 MB 压缩日志）：全量冷扫描 ~0.2 s，增量扫描 ~20 ms，`view` 查询 ~4 ms，新开面板加载缓存 ~20 ms。可用 `npm run bench` 复现。
 
 ## 隐私与数据边界
 
@@ -183,7 +187,8 @@ client.js        宿主提供 React，无打包器；样式由 style.css 注入
 
 ```bash
 npm run build                      # 从 style.css + lib/*.js + locale/*.js 生成 client.js
-npm test                           # 17 个测试：统计、宿主契约、无头渲染、快捷键
+npm test                           # 19 个测试：统计、宿主契约、无头渲染、快捷键
+npm run bench                      # 真实会话基准：冷扫描 / 增量扫描 / view 耗时
 node test/preview.mjs zh           # 用样例数据把真实视图渲染成静态 HTML
 node test/preview.mjs en           # 英文版；同时输出 light/dark/selected/empty/loading/notice/copied 状态
 ```
@@ -198,9 +203,10 @@ DSH_USAGE_SESSION=/path/to/session.v4.jsonl.zstd node --test test/usage.test.js
 
 | 文件 | 覆盖 |
 | --- | --- |
-| `test/usage.test.js` | 计数与总计、继承前缀、畸形 / 溢出 / 冲突报告、时区与夏令时、筛选与分页、缓存生命周期、环比 / 全历史 / 日小时上下文、真实会话回放 |
+| `test/usage.test.js` | 计数与总计、继承前缀、畸形 / 溢出 / 冲突报告、时区与夏令时、筛选与分页、模型 / 会话筛选、缓存生命周期、增量扫描复用、环比 / 全历史 / 日小时上下文、真实会话回放 |
 | `test/host.test.mjs` | Cordis 服务注入与 `webServer` 约束、apply 阶段同步注册、attach/scan/view 完整链路 |
-| `test/client.test.mjs` | 无头渲染（中英文）、结构类名、占位符不泄漏、快捷键、失败提示与 busy 复位 |
+| `test/client.test.mjs` | 无头渲染（中英文）、结构类名、占位符不泄漏、缓存先行渲染顺序、快捷键、失败提示与 busy 复位 |
+| `test/bench.mjs` | 本机会话基准：冷扫描、增量扫描、各种 `view` 查询耗时 |
 | `test/preview.mjs` | 真实组件 + 样例数据 → 静态 HTML，供截图和视觉走查 |
 
 ## 项目结构
