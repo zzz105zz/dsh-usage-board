@@ -1,31 +1,32 @@
-# Usage board test results — 2026-12-31 (performance pass)
+# Usage board test results — 2026-12-31 (range switch / syncing state fix)
 
 == node build.mjs ==
-Built client.js (99537 bytes, 124 locale keys)
-client.js syntax: OK (node --check); rebuild byte-identical (sha1 a6661b741d0b)
+Built client.js (99737 bytes, 124 locale keys)
+client.js syntax: OK (node --check); rebuild byte-identical (sha1 05bde5fc1a0c)
 
 == npm test ==
 ok 1 - generated client renders the zh board
 ok 2 - generated client renders the en board
 ok 3 - keyboard shortcuts drive copy, presets and ignore typing targets
 ok 4 - the first paint comes from the cached view before the scan runs
-ok 5 - a failed initial scan reports the error and clears the busy spinner
-ok 6 - an unmounted RPC channel tells the user to restart the host
-ok 7 - a scope without webServer cannot mount an RPC channel
-ok 8 - RPC channel is registered during apply, before any effect runs
-ok 9 - entry declares the connection service and registers the RPC handler
-ok 10 - native counters, optional cache writes, reasonings and total mismatch
-ok 11 - explicit inherited prefix, titles and request metadata
-ok 12 - malformed reports do not count as zero or abort valid reports
-ok 13 - colliding seq reports are excluded including their prior value
-ok 14 - calendar validation, timezone and DST use event instants
-ok 15 - filters share full totals and cannot be reset by detail pages
-ok 16 - host lifecycle, trusted cache, validation, atomic save, and on-demand refresh
-ok 17 - view keeps chart context, reports the previous period and honours all-history
-ok 18 - scan reuses unchanged persisted sessions and re-reads changed or live ones
-ok 19 - real native session replay matches committed usage
-# tests 19
-# pass 19
+ok 5 - switching preset or filters only refetches the view, never rescans
+ok 6 - a failed initial scan reports the error and clears the busy spinner
+ok 7 - an unmounted RPC channel tells the user to restart the host
+ok 8 - a scope without webServer cannot mount an RPC channel
+ok 9 - RPC channel is registered during apply, before any effect runs
+ok 10 - entry declares the connection service and registers the RPC handler
+ok 11 - native counters, optional cache writes, reasonings and total mismatch
+ok 12 - explicit inherited prefix, titles and request metadata
+ok 13 - malformed reports do not count as zero or abort valid reports
+ok 14 - colliding seq reports are excluded including their prior value
+ok 15 - calendar validation, timezone and DST use event instants
+ok 16 - filters share full totals and cannot be reset by detail pages
+ok 17 - host lifecycle, trusted cache, validation, atomic save, and on-demand refresh
+ok 18 - view keeps chart context, reports the previous period and honours all-history
+ok 19 - scan reuses unchanged persisted sessions and re-reads changed or live ones
+ok 20 - real native session replay matches committed usage
+# tests 20
+# pass 20
 # fail 0
 
 == real native session replay (DSH_USAGE_SESSION) ==
@@ -34,12 +35,12 @@ session-abb4e880: # pass 10 # fail 0
 44bad4a8-7f6d-41: # pass 10 # fail 0 
 
 == npm run bench (real sessions on this machine) ==
-sessions                                     5  (5 files, 356 ms to load from disk)
-cold scan (parse every session)            188 ms
-warm scan (unchanged, reused)               24 ms
-view (attach + aggregate + filters)          6 ms
-view with day + model filter                 6 ms
+sessions                                     5  (5 files, 411 ms to load from disk)
+cold scan (parse every session)            229 ms
+warm scan (unchanged, reused)               20 ms
+view (attach + aggregate + filters)          8 ms
+view with day + model filter                12 ms
 records                                   1383 | total tokens 324011239 | warm scan same: true
 view total                               324011239 | recent rows 18 | filtered total 324000148
-fresh board: attach + first view            18 ms
-fresh board: warm scan                      26 ms
+fresh board: attach + first view            29 ms
+fresh board: warm scan                      30 ms

@@ -488,6 +488,7 @@ function useUsageBoard({ rpc, language, t, factory, initial }) {
   const [filter, setFilter] = useState(() => ({ ...initial, day: '', hour: null, model: '', session: '', more: false }));
   const [control, setControl] = useState(() => ({ from: initial.from, to: initial.to }));
   const [flash, setFlash] = useState('');
+  const [syncing, setSyncing] = useState(false);
   const life = useRef(null), current = useRef(filter), epoch = useRef(0), serial = useRef(0), timezone = useRef(tz()), flashTimer = useRef(null);
   const doc = useMemo(() => {
     const c = crypto.randomUUID();
@@ -541,9 +542,10 @@ function useUsageBoard({ rpc, language, t, factory, initial }) {
   };
   const refresh = async (f = current.current) => {
     const controller = new AbortController();
-    setBusy(true); setNotice('');
+    setSyncing(true); setNotice('');
     try { await scan(f, controller.signal); await load(f, { silent: true, caller: controller.signal }); }
-    catch (e) { if (!controller.signal.aborted) setNotice(explain(e)); setBusy(false); }
+    catch (e) { if (!controller.signal.aborted) setNotice(explain(e)); }
+    finally { if (!controller.signal.aborted) setSyncing(false); }
   };
   const query = async (patch = {}, more = false) => {
     const next = { ...current.current, ...patch, day: more ? current.current.day : '', more };
@@ -553,11 +555,10 @@ function useUsageBoard({ rpc, language, t, factory, initial }) {
     if (more) { if (!view?.recentNext) return; next.session = current.current.session; }
     if (next.from > next.to || !/^\d{4}-\d{2}-\d{2}$/.test(next.from) || !/^\d{4}-\d{2}-\d{2}$/.test(next.to)) { setNotice(t('stale')); return; }
     current.current = next; setFilter(next);
-    const loaded = await load(next, { cursor: more ? view.recentNext : null });
-    const c = loaded?.c;
-    /* "All history" reports the real data span, which intentionally differs
-       from the padded request bounds; only a clamped explicit range re-syncs. */
-    if (c && !next.all && (c.from !== view?.from || c.to !== view?.to || c.timezone !== timezone.current)) await refresh(current.current);
+    /* Switching range or filters only asks for a view. Scanning is reserved for
+       mount and explicit refresh, so preset clicks never re-read session logs;
+       a clamped range is already reported by the view for display. */
+    await load(next, { cursor: more ? view.recentNext : null, silent: Boolean(view) });
   };
   const onRange = () => {
     const f = { ...current.current, from: control.from, to: control.to, all: false };
@@ -578,11 +579,13 @@ function useUsageBoard({ rpc, language, t, factory, initial }) {
         const first = await load(current.current, { silent: true, caller: setup.signal });
         if (setup.signal.aborted) return;
         if (!first?.value?.scannedAt) { setView(null); setBusy(true); }
+        else setBusy(false);
+        setSyncing(true);
         await scan(current.current, setup.signal);
         await load(current.current, { silent: true, caller: setup.signal });
       }
       catch (e) { if (!setup.signal.aborted) setNotice(explain(e)); }
-      finally { if (!setup.signal.aborted) setBusy(false); }
+      finally { if (!setup.signal.aborted) { setSyncing(false); setBusy(false); } }
     })();
     return () => { setup.abort('close'); if (life.current) life.current.abort('close'); if (flashTimer.current) clearTimeout(flashTimer.current); };
   }, []);
@@ -654,7 +657,7 @@ function useUsageBoard({ rpc, language, t, factory, initial }) {
       return () => window.removeEventListener('keydown', onKey);
     }
   }, [view]);
-  return factory({ t, lang, view, filter, control, setControl, sum: total(view), ready: !!view?.ready, issues: notice, busy,
+  return factory({ t, lang, view, filter, control, setControl, sum: total(view), ready: !!view?.ready, issues: notice, busy, syncing,
     selectedModels: view?.models || [], selectedSessions: view?.sessions || [], noFilters: !filter.model && !filter.session && !filter.day && filter.hour === null,
     onRange, retargetPreset: pickPreset, handleView: refresh, exportDetail, copySummary, flash, setNotice, patch: query, fetchFilter: query, loadView: load,
     options: { dates: view?.dates || { min: null, max: null }, snap: view?.scannedAt ? formatStamp(view.scannedAt, view.timezone, lang) : '' } });
@@ -847,7 +850,7 @@ function Insights({ data, days, t, lang, sum }) {
         h('strong', { className: 'ub-insight-value' + (c.isText ? ' is-text' : ''), title: String(c.value) }, c.value),
         h('p', { className: 'ub-insight-desc' }, c.desc))))));
 }
-function ViewRender({ view, filter, control, setControl, sum, ready, busy, issues, selectedModels, selectedSessions, noFilters, onRange:applyDates, retargetPreset: pickPreset, handleView: refresh, exportDetail: exportCsv, copySummary, flash, setNotice, patch, fetchFilter, options, lang }) {
+function ViewRender({ view, filter, control, setControl, sum, ready, busy, syncing, issues, selectedModels, selectedSessions, noFilters, onRange:applyDates, retargetPreset: pickPreset, handleView: refresh, exportDetail: exportCsv, copySummary, flash, setNotice, patch, fetchFilter, options, lang }) {
   /* `t` arrives from the runtime as a translate function; the view builds its
      own dictionary binding for the `t.key` labels. */
   setLang(lang); const t=dict();
@@ -862,14 +865,14 @@ function ViewRender({ view, filter, control, setControl, sum, ready, busy, issue
     h('header',{className:'ub-head'},
       h('div',{className:'ub-hero'},h('span',{className:'ub-eyebrow'},'DSH / USAGE'),h('h1',null,t.heading),h('p',{className:'ub-subtitle'},t.subtitle)),
       h('div',{className:'ub-actions'},
-        h('button',{className:'ub-btn',type:'button',disabled:busy,title:`${t.refreshHint} (R)`,onClick:()=>refresh(filter)},h(Svg,{name:'refresh'}),t.refresh),
+        h('button',{className:'ub-btn',type:'button',disabled:busy||syncing,title:`${t.refreshHint} (R)`,onClick:()=>refresh(filter)},h(Svg,{name:'refresh'}),t.refresh),
         h('button',{className:'ub-btn',type:'button',disabled:busy||!value,title:`${t.copyHint} (C)`,onClick:copySummary},h(Svg,{name:'copy'}),t.copy),
         h('button',{className:'ub-btn',type:'button',disabled:busy||!data.recent?.length,title:`${t.exportHint} (E)`,onClick:exportCsv},h(Svg,{name:'download'}),t.export))),
     h('div',{className:'ub-toolbar'},
-      h('div',{className:'ub-date'},h('span',{className:'ub-fieldname'},t.range),['7','30','90','all'].map((d,i)=>h('button',{key:d,type:'button',className:'ub-preset',title:`${t['preset'+d]} (${i+1})`,disabled:busy,'aria-pressed':!filter.day&&(d==='all'?filter.all:filter.from===date(today(),-(Number(d)-1))&&filter.to===today()),onClick:()=>pickPreset(d)},t['preset'+d]))),
+      h('div',{className:'ub-date'},h('span',{className:'ub-fieldname'},t.range),['7','30','90','all'].map((d,i)=>{const label=d==='all'?t.all:t['preset'+d];return h('button',{key:d,type:'button',className:'ub-preset',title:`${label} (${i+1})`,disabled:busy,'aria-pressed':!filter.day&&(d==='all'?filter.all:filter.from===date(today(),-(Number(d)-1))&&filter.to===today()),onClick:()=>pickPreset(d)},label);})),
       h('div',{className:'ub-date-fields'},h('label',{className:'ub-date-field'},h('span',null,t.from),h('input',{type:'date',value:control.from,onChange:e=>setControl(v=>({...v,from:e.target.value}))})),h('span',{'aria-hidden':true},'—'),h('label',{className:'ub-date-field'},h('span',null,t.to),h('input',{type:'date',value:control.to,onChange:e=>setControl(v=>({...v,to:e.target.value}))})),h('button',{type:'button',className:'ub-btn primary',onClick:applyDates,disabled:busy||!control.from||!control.to||control.from>control.to},t.apply))),
-    h('div',{className:'ub-status','role':'status','aria-live':'polite'},h('span',{className:'ub-status-live'},(busy||issues)&&h('i',{className:'ub-status-dot'+(issues&&!busy?' is-error':' is-busy')}),busy?t.verifying:issues?t.error:t.ready,value?.checked!=null&&` · ${n(value.checked||0)} ${t.count}`),h('span',{className:'ub-status-meta'},options?.snap||`${filter.from} — ${filter.to}`)),
-    busy&&h('div',{className:'ub-progress','aria-label':t.verifying,role:'progressbar','aria-valuemin':0,'aria-valuemax':1,'aria-valuenow':1},h('i',{style:{width:'100%'}})),
+    h('div',{className:'ub-status','role':'status','aria-live':'polite'},h('span',{className:'ub-status-live'},(busy||syncing||issues)&&h('i',{className:'ub-status-dot'+(issues&&!busy&&!syncing?' is-error':' is-busy')}),busy||syncing?t.verifying:issues?t.error:t.ready,value?.checked!=null&&` · ${n(value.checked||0)} ${t.count}`),h('span',{className:'ub-status-meta'},options?.snap||`${filter.from} — ${filter.to}`)),
+    (busy||syncing)&&h('div',{className:'ub-progress','aria-label':t.verifying,role:'progressbar','aria-valuemin':0,'aria-valuemax':1,'aria-valuenow':1},h('i',{style:{width:'100%'}})),
     issues&&h('div',{className:'ub-notice',role:'alert'},h('span',null,h(Svg,{name:'warn',size:14}),h('span',null,issues)),h('button',{type:'button',className:'ub-btn quiet',onClick:()=>setNotice(''),'aria-label':t.dismiss},h(Svg,{name:'close',size:13}))),
     h('section',{className:'ub-overview','aria-label':noFilters?t.total:t.scope},
       h('div',{className:'ub-overview-lead'},

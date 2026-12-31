@@ -6,7 +6,7 @@
 
 [![License](https://img.shields.io/badge/license-MIT-22c55e)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%E2%89%A522.5-339933)](package.json)
-[![Tests](https://img.shields.io/badge/tests-19%20passing-16a34a)](#development--testing)
+[![Tests](https://img.shields.io/badge/tests-20%20passing-16a34a)](#development--testing)
 [![Dependencies](https://img.shields.io/badge/dependencies-0-0ea5e9)](#how-it-works)
 [![Telemetry](https://img.shields.io/badge/telemetry-none-8b5cf6)](#privacy-and-data-boundaries)
 
@@ -73,7 +73,7 @@ Usage dashboards for coding agents are clearly a real need — `ccusage` and `Cl
 
 **Engineering**
 - Zero runtime dependencies and no bundler: `build.mjs` concatenates `style.css`, locale dictionaries, `lib/client-runtime.js` and `lib/client-view.js` into `client.js`, byte-identical across rebuilds (checked in CI).
-- 19 automated tests: pure accounting, time zones / DST, cache and corruption recovery, incremental scan reuse, Cordis registration contract, headless rendering in both languages, cached-first paint ordering, shortcuts, plus replay tests over real compressed session logs.
+- 20 automated tests: pure accounting, time zones / DST, cache and corruption recovery, incremental scan reuse, Cordis registration contract, headless rendering in both languages, cached-first paint ordering, no-rescan on range switch, shortcuts, plus replay tests over real compressed session logs.
 - Read-only probes that decode multi-frame zstd logs (`test/native-log.mjs`) exist only for tests and tooling.
 
 ## Screenshots
@@ -186,7 +186,7 @@ Requires Node ≥ 22.5 (built-in `node:test` and zstd decoding).
 
 ```bash
 npm run build                      # generate client.js from style.css + lib/*.js + locale/*.js
-npm test                           # 19 tests: accounting, host contract, headless rendering, shortcuts
+npm test                           # 20 tests: accounting, host contract, headless rendering, shortcuts
 npm run bench                      # real-session benchmark: cold scan / incremental scan / view
 node test/preview.mjs zh           # render the real view with sample data to static HTML
 node test/preview.mjs en           # English; also emits light/dark/selected/empty/loading/notice/copied states

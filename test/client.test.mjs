@@ -30,6 +30,7 @@ function walk(node, acc) {
   if (!node.k) return acc;
   acc.nodes++;
   if (node.p?.className) acc.classes.push(String(node.p.className));
+  if (node.p?.title != null) acc.titles.push(String(node.p.title));
   if (Array.isArray(node.c)) node.c.forEach(x => walk(x, acc)); else walk(node.c, acc);
   return acc;
 }
@@ -39,7 +40,7 @@ function render(harness, lang, states) {
   const element = harness.getView()({ connection: { rpc: harness.ctx.connection.rpc, locale: harness.ctx.getLocale() } });
   /* Use the production props verbatim: overriding `t` with a dictionary would
      hide the runtime's translate-function contract. */
-  return walk(element.k(element.p), { nodes: 0, classes: [], text: [] });
+  return walk(element.k(element.p), { nodes: 0, classes: [], text: [], titles: [] });
 }
 
 for (const lang of ['zh', 'en']) {
@@ -70,6 +71,9 @@ for (const lang of ['zh', 'en']) {
     assert.ok(tree.text.some(s => s.includes(harness.locale.timezoneLabel)));
     assert.ok(tree.text.some(s => s.includes(harness.locale.privacy)));
     assert.deepEqual(tree.text.filter(s => /undefined|NaN/.test(s)), []);
+    assert.ok(tree.titles.every(s => !/undefined|NaN/.test(s)), 'no tooltip may leak an undefined label');
+    for (const label of [harness.locale.preset7, harness.locale.preset30, harness.locale.preset90, harness.locale.all])
+      assert.ok(tree.text.includes(label), `missing preset label ${label}`);
     /* Every insight placeholder must be filled with a number, never left raw. */
     assert.deepEqual(tree.text.filter(s => /\{[a-z]+\}/.test(s)), []);
   });
@@ -114,6 +118,31 @@ test('the first paint comes from the cached view before the scan runs', async ()
   assert.equal(viewSetBeforeScan, true, 'cached view must paint before the scan');
   const busy = harness.stateSets.filter(([i]) => i === 2).map(([, v]) => v);
   assert.equal(busy.at(-1), false, 'busy clears once the background scan settles');
+});
+
+test('switching preset or filters only refetches the view, never rescans', async () => {
+  const harness = await run('zh', '2026-06-01', '2026-06-30');
+  const calls = [];
+  harness.ctx.connection.rpc.call = async (channel, method, payload) => {
+    calls.push(method);
+    if (method === 'attach') return { ok: true, value: { accepted: true, from: payload.client.from, to: payload.client.to } };
+    if (method === 'view') return { ok: true, value: { ...view, from: payload.from, to: payload.to, error: null } };
+    if (method === 'scan') return { ok: true, value: { ready: true } };
+    throw Error('unexpected ' + method);
+  };
+  harness.inject([view, '', false,
+    { from: '2026-06-01', to: '2026-06-30', day: '', hour: null, model: '', session: '', more: false },
+    { from: '2026-06-01', to: '2026-06-30' }]);
+  harness.getView()({ connection: { rpc: harness.ctx.connection.rpc, locale: harness.ctx.getLocale() } });
+  harness.runEffects();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.deepEqual(calls, ['attach', 'view', 'attach', 'scan', 'attach', 'view'], 'mount paints cache, then scans in the background');
+  calls.length = 0;
+  const busyBefore = harness.stateSets.filter(([i]) => i === 2).length;
+  harness.press('2');
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.deepEqual(calls, ['attach', 'view'], 'preset switch must not rescan sessions');
+  assert.equal(harness.stateSets.filter(([i]) => i === 2).length, busyBefore, 'switching must not flip the blocking busy state');
 });
 
 test('a failed initial scan reports the error and clears the busy spinner', async () => {

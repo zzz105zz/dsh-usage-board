@@ -6,7 +6,7 @@
 
 [![License](https://img.shields.io/badge/license-MIT-22c55e)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%E2%89%A522.5-339933)](package.json)
-[![Tests](https://img.shields.io/badge/tests-19%20passing-16a34a)](#开发与测试)
+[![Tests](https://img.shields.io/badge/tests-20%20passing-16a34a)](#开发与测试)
 [![Dependencies](https://img.shields.io/badge/dependencies-0-0ea5e9)](#工作原理)
 [![Telemetry](https://img.shields.io/badge/telemetry-none-8b5cf6)](#隐私与数据边界)
 
@@ -73,7 +73,7 @@ DeepSeek Harness 的会话列表里看不到「这个月一共花了多少 Token
 
 **工程**
 - 零运行时依赖，无打包器：`build.mjs` 把 `style.css`、语言包、`lib/client-runtime.js`、`lib/client-view.js` 拼成 `client.js`，重复构建字节一致（CI 会校验）。
-- 19 个自动化测试：纯函数统计、时区 / 夏令时、缓存与损坏恢复、增量扫描复用、Cordis 注册契约、无头渲染（中英文）、缓存先行渲染、快捷键，以及用真实会话压缩日志做的回放校验。
+- 20 个自动化测试：纯函数统计、时区 / 夏令时、缓存与损坏恢复、增量扫描复用、Cordis 注册契约、无头渲染（中英文）、缓存先行渲染、切换区间不重扫、快捷键，以及用真实会话压缩日志做的回放校验。
 - 只读审计：会话日志逐帧 zstd 解码的探针工具（`test/native-log.mjs`）仅用于测试。
 
 ## 截图
@@ -187,7 +187,7 @@ client.js        宿主提供 React，无打包器；样式由 style.css 注入
 
 ```bash
 npm run build                      # 从 style.css + lib/*.js + locale/*.js 生成 client.js
-npm test                           # 19 个测试：统计、宿主契约、无头渲染、快捷键
+npm test                           # 20 个测试：统计、宿主契约、无头渲染、快捷键
 npm run bench                      # 真实会话基准：冷扫描 / 增量扫描 / view 耗时
 node test/preview.mjs zh           # 用样例数据把真实视图渲染成静态 HTML
 node test/preview.mjs en           # 英文版；同时输出 light/dark/selected/empty/loading/notice/copied 状态
